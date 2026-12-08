@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f4c81" />
+  <meta name="description" content="Mekelle University Offline AI Document Assistant with role-based access and verified citations." />
+  <title>MU Offline AI Document Assistant</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">Skip to main content</a>
+
+  <!-- Toast Notification Region -->
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Login View -->
+  <div id="loginView" class="login-shell">
+    <div class="login-card" role="main" aria-labelledby="loginTitle">
+      <div class="login-brand">
+        <img src="/static/icon.svg" alt="" class="brand-logo" width="44" height="44" />
+        <div>
+          <h1 id="loginTitle">Mekelle University</h1>
+          <p class="subtitle">Offline AI Document Assistant</p>
+        </div>
+      </div>
+
+      <div class="login-meta">
+        <span id="loginNetworkBadge" class="status-pill status-online">Online</span>
+        <button type="button" id="loginThemeToggle" class="icon-btn" aria-label="Toggle dark or light mode" title="Toggle theme">
+          <span class="theme-icon" aria-hidden="true">◐</span>
+        </button>
+      </div>
+
+      <form id="loginForm" class="stack" novalidate>
+        <div class="field">
+          <label for="loginUsername">Username</label>
+          <input id="loginUsername" name="username" type="text" autocomplete="username" required placeholder="e.g. admin" />
+        </div>
+
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <div class="password-wrap">
+            <input id="loginPassword" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password" />
+            <button type="button" id="togglePasswordBtn" class="ghost-btn small" aria-label="Show password">Show</button>
+          </div>
+        </div>
+
+        <div id="loginError" class="alert alert-error hidden" role="alert"></div>
+
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-full">
+          <span class="btn-label">Sign In</span>
+          <span class="spinner hidden" aria-hidden="true"></span>
+        </button>
+      </form>
+
+      <p class="login-footnote">
+        Air-gapped local RAG system. All queries and citations stay on campus servers.
+      </p>
+    </div>
+  </div>
+
+  <!-- Authenticated App Shell -->
+  <div id="appShell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" id="mobileMenuBtn" class="icon-btn mobile-only" aria-label="Open navigation menu" aria-expanded="false" aria-controls="appNav">
+          ☰
+        </button>
+        <div class="brand-inline">
+          <img src="/static/icon.svg" alt="" class="brand-logo-sm" width="28" height="28" />
+          <span class="brand-title">MU RAG Assistant</span>
+        </div>
+      </div>
+
+      <nav id="appNav" class="nav-tabs" aria-label="Primary navigation">
+        <button type="button" class="nav-tab active" data-view="chat" aria-current="page">
+          Chat
+        </button>
+        <button type="button" class="nav-tab" data-view="documents" id="navDocumentsBtn">
+          Documents
+        </button>
+        <button type="button" class="nav-tab hidden" data-view="admin" id="navAdminBtn">
+          Admin
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <span id="networkBadge" class="status-pill status-online" title="Connection status">Online</span>
+        <button type="button" id="installPwaBtn" class="btn btn-secondary btn-sm hidden">Install App</button>
+        <button type="button" id="themeToggleBtn" class="icon-btn" aria-label="Toggle dark or light mode" title="Toggle theme">
+          <span aria-hidden="true">◐</span>
+        </button>
+        <div class="user-menu">
+          <span id="userBadge" class="user-badge"></span>
+          <button type="button" id="logoutBtn" class="btn btn-danger btn-sm">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <main id="mainContent" class="main-content" tabindex="-1">
+        <!-- CHAT VIEW -->
+        <section id="chatView" class="view-section chat-layout" aria-label="Chat Assistant">
+          <div class="chat-header">
+            <div>
+              <h2>Document Q&amp;A</h2>
+              <p class="muted">Answers are grounded in your authorized documents (English / አማርኛ / ትግርኛ).</p>
+            </div>
+            <div class="chat-actions">
+              <button type="button" id="newChatBtn" class="btn btn-secondary btn-sm">New Chat</button>
+            </div>
+          </div>
+
+          <div id="chatMessages" class="chat-messages" role="log" aria-live="polite" aria-label="Conversation messages">
+            <div id="chatEmptyState" class="empty-state">
+              <h3>Ask a question about university documents</h3>
+              <p class="muted">Every factual claim includes clickable citations so you can inspect the exact source page and chunk.</p>
+              <div class="prompt-chips">
+                <button type="button" class="chip" data-prompt="What are the minimum attendance requirements for undergraduate students?">Attendance policy</button>
+                <button type="button" class="chip" data-prompt="Summarize the thesis submission and defense guidelines.">Thesis guidelines</button>
+                <button type="button" class="chip" data-prompt="What are the rules for course registration and add/drop?">Course registration</button>
+              </div>
+            </div>
+          </div>
+
+          <form id="chatForm" class="chat-composer" aria-label="Ask a question">
+            <label for="chatInput" class="sr-only">Your question</label>
+            <textarea
+              id="chatInput"
+              rows="1"
+              placeholder="Ask a question... (Enter to send, Shift+Enter for new line)"
+              required
+            ></textarea>
+            <div class="composer-buttons">
+              <button type="button" id="stopStreamBtn" class="btn btn-danger btn-sm hidden">Stop</button>
+              <button type="submit" id="sendChatBtn" class="btn btn-primary">
+                <span class="btn-label">Send</span>
+                <span class="spinner hidden" aria-hidden="true"></span>
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- DOCUMENTS VIEW -->
+        <section id="documentsView" class="view-section hidden" aria-label="Documents and Indexing">
+          <div class="section-header">
+            <div>
+              <h2>Documents &amp; Indexing</h2>
+              <p class="muted">View accessible documents, indexing status, and upload new materials.</p>
+            </div>
+            <button type="button" id="refreshDocsBtn" class="btn btn-secondary btn-sm">Refresh Status</button>
+          </div>
+
+          <!-- Upload Card (admin / instructor only) -->
+          <div id="uploadCard" class="card hidden">
+            <h3>Upload Document</h3>
+            <form id="uploadForm" class="upload-grid">
+              <div class="field full-span">
+                <label for="docFileInput">Document File (.pdf, .txt, .md)</label>
+                <input id="docFileInput" type="file" accept=".pdf,.txt,.md" required />
+              </div>
+
+              <div class="field">
+                <label for="docDeptInput">Department</label>
+                <input id="docDeptInput" type="text" value="ALL" placeholder="e.g. ALL, CS, LAW" required />
+                <small id="deptHint" class="muted"></small>
+              </div>
+
+              <div class="field">
+                <label for="docAccessSelect">Access Level</label>
+                <select id="docAccessSelect">
+                  <option value="student">student</option>
+                  <option value="instructor">instructor</option>
+                  <option value="department_head">department_head</option>
+                  <option value="registrar">registrar</option>
+                  <option value="admin">admin</option>
+                </select>
+              </div>
+
+              <div class="field full-span">
+                <span class="field-label">Allowed Roles</span>
+                <div class="roles-checkboxes" id="allowedRolesGroup">
+                  <label class="checkbox-pill"><input type="checkbox" value="student" checked /> student</label>
+                  <label class="checkbox-pill"><input type="checkbox" value="instructor" checked /> instructor</label>
+                  <label class="checkbox-pill"><input type="checkbox" value="department_head" checked /> department_head</label>
+                  <label class="checkbox-pill"><input type="checkbox" value="registrar" checked /> registrar</label>
+                  <label class="checkbox-pill"><input type="checkbox" value="admin" checked /> admin</label>
+                </div>
+              </div>
+
+              <div id="uploadFeedback" class="alert hidden full-span" role="status"></div>
+
+              <div class="full-span">
+                <button type="submit" id="uploadSubmitBtn" class="btn btn-primary">
+                  <span class="btn-label">Upload &amp; Queue Indexing</span>
+                  <span class="spinner hidden" aria-hidden="true"></span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Document List -->
+          <div class="card">
+            <div class="card-header-row">
+              <h3>Accessible Documents</h3>
+              <input id="docSearchInput" type="search" class="search-input" placeholder="Filter by title, file, or department..." aria-label="Filter documents" />
+            </div>
+            <div id="docsLoading" class="loading-row hidden">
+              <span class="spinner" aria-hidden="true"></span> Loading documents...
+            </div>
+            <div id="docsError" class="alert alert-error hidden" role="alert"></div>
+            <div id="docsEmpty" class="empty-inline hidden">No documents found for your role and department.</div>
+            <div class="table-wrap">
+              <table class="data-table" id="docsTable">
+                <thead>
+                  <tr>
+                    <th>Document</th>
+                    <th>Department</th>
+                    <th>Access</th>
+                    <th>Pages</th>
+                    <th>Status</th>
+                    <th>Uploaded</th>
+                    <th id="docsActionCol" class="hidden">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="docsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ADMIN VIEW -->
+        <section id="adminView" class="view-section hidden" aria-label="Administration">
+          <div class="section-header">
+            <div>
+              <h2>Administration</h2>
+              <p class="muted">Manage users and review security audit logs.</p>
+            </div>
+          </div>
+
+          <div class="admin-grid">
+            <div id="createUserCard" class="card hidden">
+              <h3>Create User</h3>
+              <form id="createUserForm" class="stack">
+                <div class="field">
+                  <label for="newUsername">Username</label>
+                  <input id="newUsername" type="text" minlength="2" required placeholder="e.g. stu_cs_01" />
+                </div>
+                <div class="field">
+                  <label for="newUserPassword">Password (min 10 chars)</label>
+                  <input id="newUserPassword" type="password" minlength="10" required placeholder="StrongPass123!" />
+                </div>
+                <div class="field">
+                  <label for="newUserRole">Role</label>
+                  <select id="newUserRole">
+                    <option value="student">student</option>
+                    <option value="instructor">instructor</option>
+                    <option value="department_head">department_head</option>
+                    <option value="registrar">registrar</option>
+                    <option value="admin">admin</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="newUserDept">Department</label>
+                  <input id="newUserDept" type="text" value="ALL" required placeholder="ALL, CS, LAW..." />
+                </div>
+                <div id="createUserFeedback" class="alert hidden" role="status"></div>
+                <button type="submit" id="createUserBtn" class="btn btn-primary">Create User</button>
+              </form>
+            </div>
+
+            <div class="card">
+              <div class="card-header-row">
+                <h3>Recent Audit Logs</h3>
+                <button type="button" id="refreshLogsBtn" class="btn btn-secondary btn-sm">Refresh</button>
+              </div>
+              <div id="logsError" class="alert alert-error hidden" role="alert"></div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>User</th>
+                      <th>Action</th>
+                      <th>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody id="auditLogsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- CITATION SIDE PANEL -->
+      <aside id="citationPanel" class="citation-panel hidden" aria-label="Source Citation Details" tabindex="-1">
+        <div class="citation-panel-header">
+          <div>
+            <span class="panel-eyebrow">Verified Source</span>
+            <h3 id="citeDocTitle">Document Title</h3>
+          </div>
+          <button type="button" id="closeCitationBtn" class="icon-btn" aria-label="Close citation panel">✕</button>
+        </div>
+
+        <div class="citation-meta">
+          <span id="citePageBadge" class="badge badge-info">Page 1</span>
+          <span id="citeDeptBadge" class="badge hidden">ALL</span>
+          <span id="citeFileName" class="muted small-text"></span>
+        </div>
+
+        <div class="citation-body">
+          <div class="citation-chunk-header">
+            <span>Extracted Chunk</span>
+            <button type="button" id="copyChunkBtn" class="ghost-btn small">Copy Text</button>
+          </div>
+          <blockquote id="citeChunkContent" class="chunk-box"></blockquote>
+        </div>
+
+        <div id="citeNavFooter" class="citation-panel-footer hidden">
+          <button type="button" id="prevCiteBtn" class="btn btn-secondary btn-sm">← Previous</button>
+          <span id="citeCounter" class="muted small-text">1 / 1</span>
+          <button type="button" id="nextCiteBtn" class="btn btn-secondary btn-sm">Next →</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div id="panelBackdrop" class="backdrop hidden" aria-hidden="true"></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
