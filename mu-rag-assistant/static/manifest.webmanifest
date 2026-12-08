@@ -1,0 +1,19 @@
+{
+  "name": "MU Offline AI Document Assistant",
+  "short_name": "MU RAG",
+  "description": "Mekelle University secure offline AI document assistant with verified citations.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f4c81",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
