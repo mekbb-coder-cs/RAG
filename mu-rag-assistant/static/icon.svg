@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MU AI Assistant">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f4c81"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <path d="M128 152c0-17.7 14.3-32 32-32h192c17.7 0 32 14.3 32 32v144c0 17.7-14.3 32-32 32H232l-64 56v-56h-8c-17.7 0-32-14.3-32-32V152z" fill="#ffffff" fill-opacity="0.14" stroke="#38bdf8" stroke-width="14" stroke-linejoin="round"/>
+  <path d="M188 264V184h24l44 52 44-52h24v80h-22v-46l-40 46h-12l-40-46v46h-22z" fill="#f8fafc"/>
+  <circle cx="384" cy="128" r="28" fill="#fbbf24"/>
+</svg>
