@@ -15,6 +15,7 @@ from qdrant_client.models import (
 )
 
 from app.core.config import settings
+from app.core.crypto import decrypt_text, encrypt_text
 
 COLLECTION_NAME = "mu_documents"
 
@@ -121,7 +122,7 @@ class QdrantVectorStore(VectorStore):
                     "access_level": c.access_level,
                     "allowed_roles": c.allowed_roles,
                     "chunk_index": c.chunk_index,
-                    "content": c.content,
+                    "content": encrypt_text(c.content),
                 },
             )
             for c, vec in zip(chunks, vectors)
@@ -177,7 +178,7 @@ class QdrantVectorStore(VectorStore):
                     upload_date=pt.payload.get("upload_date", ""),
                     department=pt.payload.get("department", ""),
                     access_level=pt.payload.get("access_level", ""),
-                    content=pt.payload["content"],
+                    content=decrypt_text(pt.payload["content"]),
                     score=float(pt.score),
                 )
             )
