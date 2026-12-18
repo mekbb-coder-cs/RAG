@@ -1,0 +1,10 @@
+[Unit]
+Description=MU RAG Assistant Health & Audit Integrity Check
+After=mu-rag.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/mu-rag-assistant
+ExecStart=/usr/bin/docker compose exec -T backend python scripts/health_monitor.py --api-url http://127.0.0.1:8000
+StandardOutput=journal
+StandardError=journal
