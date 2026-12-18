@@ -1,0 +1,10 @@
+[Unit]
+Description=Run MU RAG Assistant Health Check every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Unit=mu-rag-healthcheck.service
+
+[Install]
+WantedBy=timers.target
