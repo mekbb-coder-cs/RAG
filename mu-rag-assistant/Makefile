@@ -1,4 +1,4 @@
-.PHONY: venv install-offline download-wheels test lint format run
+.PHONY: venv install-offline download-wheels test coverage eval eval-mock generate-eval-candidates lint format run
 
 PYTHON := python
 VENV := .venv
@@ -15,6 +15,18 @@ install-offline:
 
 test:
 	pytest -v
+
+coverage:
+	pytest -v --cov=app --cov-report=term-missing --cov-report=html:reports/coverage_html --cov-report=json:reports/coverage.json
+
+eval:
+	$(PYTHON) -m eval.run_evaluation --mode live --dataset eval/rag_eval_dataset.json --out-md reports/eval_results.md --out-json reports/eval_results.json
+
+eval-mock:
+	$(PYTHON) -m eval.run_evaluation --mode mock --dataset eval/rag_eval_dataset.json --out-md reports/eval_results.md --out-json reports/eval_results.json
+
+generate-eval-candidates:
+	$(PYTHON) -m eval.generate_candidates --limit 50 --out eval/candidates_generated.json
 
 lint:
 	ruff check app tests
