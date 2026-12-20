@@ -1,117 +1,88 @@
 # Mekelle University — Secure Offline AI Document Assistant
 
-Modular Python 3.11 + FastAPI RAG skeleton sized specifically for **8 GB System RAM, ~2.9 GHz CPU, and 4 GB AMD Radeon GPU** (embedded SQLite FTS5 + embedded Qdrant + `llama.cpp` Vulkan, zero Docker overhead).
+Modular Python 3.11 + FastAPI RAG system sized for **8 GB System RAM, ~2.9 GHz CPU, and 4 GB AMD Radeon GPU** (embedded SQLite FTS5 + embedded Qdrant + Ollama / `llama.cpp`, zero external CDN dependencies).
 
-## Folder Structure
+## Architecture Overview
 
-```text
-mu-rag-assistant/
-├── .env.example
-├── .pre-commit-config.yaml
-├── Makefile
-├── pyproject.toml
-├── requirements.txt
-├── README.md
-├── app/
-│   ├── __init__.py
-│   ├── main.py
-│   ├── api/
-│   │   ├── __init__.py
-│   │   └── routes.py
-│   ├── auth/
-│   │   ├── __init__.py
-│   │   └── service.py
-│   ├── core/
-│   │   ├── __init__.py
-│   │   ├── config.py
-│   │   ├── db.py
-│   │   └── logging.py
-│   ├── ingestion/
-│   │   ├── __init__.py
-│   │   └── pipeline.py
-│   ├── llm/
-│   │   ├── __init__.py
-│   │   └── client.py
-│   └── retrieval/
-│       ├── __init__.py
-│       └── hybrid.py
-├── static/
-│   └── index.html
-└── tests/
-    └── test_rbac.py
-```
+- **Backend (`app/`)**: FastAPI with Argon2id + JWT RBAC (`auth/`), AES-256-GCM at-rest encryption & HMAC-chained audit logs (`core/`), upload malware/active-content scanning + PyMuPDF/DOCX/OCR ingestion (`ingestion/`), hybrid BM25 + Qdrant retrieval (`retrieval/`), citation-verifying LLM client (`llm/`), and RAG metrics (`eval/`).
+- **Frontend (`static/`)**: Responsive offline-first PWA (vanilla HTML/CSS/JS, dark/light mode, SSE streaming chat, clickable citation side panel, admin upload & audit UI).
+- **Deployment (`deploy/`, `scripts/`)**: Docker Compose (`ollama`, `backend`, `frontend` Nginx), offline `docker save`/`load` bundle script, systemd units, health monitor, and consistent SQLite/Qdrant backup & restore.
 
 ---
 
-## Step 1: Prepare the Offline Bundle (Run Once While Online)
+## Option A: Air-Gapped Docker Deployment (Recommended for Linux Server)
 
-Run these commands on an internet-connected PC to bundle all Python wheels, models, and binaries so the target server never needs internet access:
+### 1. On an Online Build Machine
+```bash
+cd mu-rag-assistant
+# Download embedding model locally
+python -c "from huggingface_hub import snapshot_download; snapshot_download('intfloat/multilingual-e5-small', local_dir='./models/multilingual-e5-small')"
 
-### 1.1 Download Python 3.11 Wheels
+# Build & export Docker images + SHA-256 checksum
+bash deploy/offline-docker-bundle.sh export ./offline_bundle
+```
+*(Also pull/export your Ollama model directory if pre-seeding `ollama_models`, e.g., `qwen2.5:3b`.)*
+
+### 2. On the Offline University Server
+```bash
+cd /opt/mu-rag-assistant
+cp .env.example .env
+# Edit .env: set ENVIRONMENT=production, JWT_SECRET_KEY, DATA_ENCRYPTION_KEY, AUDIT_HMAC_KEY (>=32 chars each)
+
+bash deploy/offline-docker-bundle.sh import ./offline_bundle
+docker compose up -d
+```
+
+Open `http://<server-ip>/` in your browser. Default seeded admin: `admin` / `ChangeMe123!` (change immediately).
+
+---
+
+## Option B: Native Windows / 8 GB RAM Setup (Zero Docker Overhead)
+
+### 1. Prepare Offline Bundle (Online PC)
 ```powershell
-cd "F:\ai assistance\mu-rag-assistant"
+cd mu-rag-assistant
 mkdir wheels
 pip download -r requirements.txt -d .\wheels --python-version 3.11
-```
-
-### 1.2 Download the Embedding Model Locally (~470 MB)
-```powershell
 python -c "from huggingface_hub import snapshot_download; snapshot_download('intfloat/multilingual-e5-small', local_dir='./models/multilingual-e5-small')"
 ```
+Download `llama-*-bin-win-vulkan-x64.zip` (`llama-server.exe` -> `.\bin\`) and `Qwen2.5-3B-Instruct-Q4_K_M.gguf` (`.\models\`), plus Tesseract OCR (`eng`, `amh`, `tir`).
 
-### 1.3 Download the Local LLM & `llama.cpp` (Vulkan for 4 GB AMD GPU)
-1. Download **`llama-*-bin-win-vulkan-x64.zip`** from the `llama.cpp` GitHub releases and extract `llama-server.exe` (and its `.dll`s) into `.\bin\`.
-2. Download **`Qwen2.5-3B-Instruct-Q4_K_M.gguf`** (~2.0 GB) into `.\models\`.
-
-### 1.4 Download Tesseract OCR Offline Installer
-Download the Tesseract Windows installer and include **`eng`**, **`amh`** (Amharic), and **`tir`** (Tigrinya) language packs.
-
----
-
-## Step 2: Air-Gapped Installation (Zero Internet Required)
-
-Copy the `mu-rag-assistant/` folder (including `wheels/`, `models/`, and `bin/`) to the offline server.
-
+### 2. Install & Run Offline
 ```powershell
-cd "F:\ai assistance\mu-rag-assistant"
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-
-# Install all dependencies strictly from local wheels
 pip install --no-index --find-links=.\wheels -r requirements.txt
-
 Copy-Item .env.example .env
-# Confirm OFFLINE_MODE=true in .env
+.\scripts\start-offline.ps1
 ```
 
 ---
 
-## Step 3: Run the System Offline (8 GB RAM Budget)
-
-### Terminal 1 — Start Local LLM on 4 GB AMD GPU (Vulkan)
-```powershell
-.\bin\llama-server.exe -m .\models\Qwen2.5-3B-Instruct-Q4_K_M.gguf --port 8080 -ngl 99 -c 4096
-```
-*(Offloading to the 4 GB AMD GPU keeps ~2.2 GB of weights out of your 8 GB system RAM.)*
-
-### Terminal 2 — Start FastAPI Backend & Web UI
-```powershell
-.\.venv\Scripts\Activate.ps1
-uvicorn app.main:app --host 0.0.0.0 --port 8000
-```
-
-Open `http://127.0.0.1:8000` in your browser.
-- Default seeded admin: `admin` / `ChangeMe123!` (change immediately).
-
----
-
-## Step 4: Tests & Code Quality
+## Tests, Coverage & RAG Evaluation
 
 ```powershell
-# Run RBAC & citation verification tests
-pytest -v
+# Unit, integration, RBAC, and security tests with coverage report
+pytest -v --cov=app --cov-report=term-missing --cov-report=html:reports/coverage_html --cov-report=json:reports/coverage.json
+
+# Offline mock evaluation (verifies 50-item dataset & report table generation)
+python -m eval.run_evaluation --mode mock --dataset eval/rag_eval_dataset.json
+
+# Live RAG evaluation against indexed docs & local LLM
+python -m eval.run_evaluation --mode live --dataset eval/rag_eval_dataset.json
+
+# Generate candidate Q/A pairs from your indexed chunks
+python -m eval.generate_candidates --limit 50 --out eval/candidates_generated.json
 
 # Lint and format
-ruff check app tests
-black --check app tests
+ruff check app tests eval scripts
+black --check app tests eval scripts
 ```
+
+---
+
+## Documentation
+- [Administrator Manual](docs/ADMIN_MANUAL.md)
+- [User Manual](docs/USER_MANUAL.md)
+- [Security Architecture & STRIDE Threat Model](SECURITY.md)
+- [Project Report Outline](docs/PROJECT_REPORT_OUTLINE.md)
